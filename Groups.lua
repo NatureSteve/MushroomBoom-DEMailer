@@ -728,13 +728,14 @@ end
 --   items, letters, splits = totals
 -- }
 -- Each attachment is { bag, slot, itemID, link, icon, quality, count, split }.
-function Groups:BuildPlan(all)
+-- stacks: a Groups:ScanBags() result to reuse (it isn't changed); nil scans.
+function Groups:BuildPlan(all, stacks)
     local plan = { recipients = {}, skipped = {}, kept = {}, items = 0, letters = 0, splits = 0 }
     if not self.db then
         return plan
     end
     local sendSet = self:GetSendSet(all)
-    local stacks = self:ScanBags()
+    stacks = stacks or self:ScanBags()
 
     local itemIDs = {}
     for itemID in pairs(stacks) do

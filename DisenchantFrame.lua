@@ -183,7 +183,10 @@ local function SetRow(row, item, isNext)
     row.name:SetAlpha(dimmed and 0.5 or 1)
     row.level:SetText(ItemLevel(item) or "")
     row.level:SetAlpha(dimmed and 0.5 or 1)
-    local _, value = ItemValue(item)
+    local value
+    if ns.Prices.IsEnabled() then
+        value = select(2, ItemValue(item))
+    end
     row.value:SetText(value and ns.Prices.MoneyText(value) or "")
     row.value:SetAlpha(dimmed and 0.5 or 1)
     row.selected:SetShown(isNext)
@@ -536,7 +539,7 @@ function Frame:Refresh()
         return
     end
     local active = DE:IsActive()
-    local nextItem, items, readyCount = DE:GetNext()
+    local nextItem, items, readyCount, unrecorded = DE:GetNext()
 
     -- Next item
     local nextButton = self.nextButton
@@ -608,7 +611,6 @@ function Frame:Refresh()
 
     -- The list
     self.listHeader:SetText(readyCount > 0 and L.DE_LIST_COUNT:format(readyCount) or L.DE_LIST)
-    local unrecorded = DE:CountUnrecorded()
     self.addButton:SetText(L.DE_ADD_FROM_BAGS:format(unrecorded))
     self.addButton:SetShown(unrecorded > 0)
     for i, item in ipairs(items) do

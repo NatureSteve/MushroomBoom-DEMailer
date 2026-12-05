@@ -89,16 +89,31 @@ function ns:SetPriceSource(key)
     self:OnSettingsChanged()
 end
 
+-- Prices asked for during one frame (one window refresh or tooltip) are
+-- remembered until the next frame: a list of gear asks for the same few
+-- materials over and over.
+local cache, cacheTime, cacheSource, cacheAPI = {}, nil, nil, nil
+
 -- One material's auction price in copper, or nil.
 function Prices.MaterialPrice(itemID)
     local source = Prices.GetSource()
     if not source then
         return nil
     end
-    local price = source.price(itemID)
-    if type(price) == "number" and price > 0 then
-        return price
+    local now = GetTime()
+    if now ~= cacheTime or source ~= cacheSource or MushroomBoomAHDB ~= cacheAPI then
+        wipe(cache)
+        cacheTime, cacheSource, cacheAPI = now, source, MushroomBoomAHDB
     end
+    local price = cache[itemID]
+    if price == nil then
+        price = source.price(itemID)
+        if type(price) ~= "number" or price <= 0 then
+            price = false
+        end
+        cache[itemID] = price
+    end
+    return price or nil
 end
 
 -- The average worth of one disenchant, from ns.PossibleMaterials' list.

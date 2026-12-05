@@ -367,7 +367,8 @@ function Tab:Refresh()
     if not self.created or not ns.db or not Groups.db or not ns.mailOpen then
         return
     end
-    local plan = Groups:BuildPlan(false)
+    local stacks = Groups:ScanBags()
+    local plan = Groups:BuildPlan(false, stacks)
     local label = (plan.items > 0) and ("%s (%d)"):format(L.GT_TAB, plan.items) or L.GT_TAB
     if self.tab:GetText() ~= label then
         self.tab:SetText(label)
@@ -378,7 +379,7 @@ function Tab:Refresh()
     end
 
     -- How much each group has ready, whether checked or not.
-    local everything = Groups:BuildPlan(true)
+    local everything = Groups:BuildPlan(true, stacks)
     local ready = {}
     for _, entry in ipairs(everything.recipients) do
         for _, attachment in ipairs(entry.attachments) do
@@ -511,20 +512,18 @@ function Tab:TryAutoSend(attempt)
     ns:StartGroups("auto", false)
 end
 
+-- Core.lua refreshes the tab on MAIL_SHOW and bag updates (ns:Notify), so
+-- this only handles what's special to the Groups tab.
 local events = CreateFrame("Frame")
 events:RegisterEvent("MAIL_SHOW")
-events:RegisterEvent("BAG_UPDATE_DELAYED")
-events:SetScript("OnEvent", function(_, event)
+events:SetScript("OnEvent", function()
     if not ns.db or not Groups.db then
         return
     end
-    if event == "MAIL_SHOW" then
-        Tab:OnMailShow()
-        if ns.db.groupsAutoSend and not IsShiftKeyDown() then
-            C_Timer.After(1, function()
-                Tab:TryAutoSend(1)
-            end)
-        end
+    Tab:OnMailShow()
+    if ns.db.groupsAutoSend and not IsShiftKeyDown() then
+        C_Timer.After(1, function()
+            Tab:TryAutoSend(1)
+        end)
     end
-    Tab:Refresh()
 end)

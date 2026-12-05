@@ -149,10 +149,12 @@ function DE:Start()
     if self.ready then
         return
     end
-    ForEachBagItem(function(bag, slot)
-        local guid = GetBagItemGUID(bag, slot)
-        if guid then
-            self.known[guid] = true
+    ForEachBagItem(function(bag, slot, info)
+        if ns:IsDisenchantableItem(info) then
+            local guid = GetBagItemGUID(bag, slot)
+            if guid then
+                self.known[guid] = true
+            end
         end
     end)
     self:RememberEquipped()
@@ -175,19 +177,24 @@ end
 
 -- One pass over the bags: records gear that just arrived, and forgets
 -- recorded gear that has left. Returns true if anything new is listed.
--- With stockOnly, everything is just noted as already yours.
+-- With stockOnly, everything is just noted as already yours. Only
+-- disenchantable gear is looked at closely (asking for an item's GUID
+-- costs more than the item checks).
 function DE:Sync(stockOnly)
     local record = not stockOnly and next(self.pausedBy) == nil
     local recorded = ns.charDB.recorded
     local present, count, listedNew = {}, 0, false
     ForEachBagItem(function(bag, slot, info)
+        count = count + 1
+        if not ns:IsDisenchantableItem(info) then
+            return
+        end
         local guid = GetBagItemGUID(bag, slot)
         if guid then
             present[guid] = true
-            count = count + 1
             if not self.known[guid] then
                 self.known[guid] = true
-                if record and ns:IsDisenchantableItem(info) then
+                if record then
                     recorded[guid] = info.itemID
                     if self:IsListable(bag, slot, info) and not ns.db.excluded[info.itemID] then
                         listedNew = true
@@ -226,16 +233,25 @@ function DE:IsListable(bag, slot, info)
 end
 
 -- The list in bag order, including gear you keep or that couldn't be
--- disenchanted (shown greyed out). Also returns how many are to disenchant.
+-- disenchanted (shown greyed out). Also returns how many are to disenchant,
+-- and how much listable gear in your bags isn't recorded (see
+-- CountUnrecorded), from the same pass over the bags.
 function DE:GetList()
-    local items, readyCount = {}, 0
+    local items, readyCount, unrecorded = {}, 0, 0
     if not self:IsActive() then
-        return items, 0
+        return items, 0, 0
     end
     local recorded = ns.charDB.recorded
     ForEachBagItem(function(bag, slot, info)
+        if not ns:IsDisenchantableItem(info) then
+            return
+        end
         local guid = GetBagItemGUID(bag, slot)
-        if guid and recorded[guid] and self:IsListable(bag, slot, info) then
+        if guid and not recorded[guid] then
+            if not ns.db.excluded[info.itemID] and self:IsListable(bag, slot, info) then
+                unrecorded = unrecorded + 1
+            end
+        elseif guid and self:IsListable(bag, slot, info) then
             local item = {
                 guid = guid,
                 bag = bag,
@@ -256,34 +272,24 @@ function DE:GetList()
             items[#items + 1] = item
         end
     end)
-    return items, readyCount
+    return items, readyCount, unrecorded
 end
 
--- The next item the Disenchant button will use.
+-- The next item the Disenchant button will use, then GetList's results.
 function DE:GetNext()
-    local items, readyCount = self:GetList()
+    local items, readyCount, unrecorded = self:GetList()
     for _, item in ipairs(items) do
         if item.ready and not item.locked then
-            return item, items, readyCount
+            return item, items, readyCount, unrecorded
         end
     end
-    return nil, items, readyCount
+    return nil, items, readyCount, unrecorded
 end
 
 -- Disenchantable gear in your bags that was there before recording started.
 function DE:CountUnrecorded()
-    local count = 0
-    if not self:IsActive() then
-        return 0
-    end
-    local recorded = ns.charDB.recorded
-    ForEachBagItem(function(bag, slot, info)
-        local guid = GetBagItemGUID(bag, slot)
-        if guid and not recorded[guid] and self:IsListable(bag, slot, info) and not ns.db.excluded[info.itemID] then
-            count = count + 1
-        end
-    end)
-    return count
+    local _, _, unrecorded = self:GetList()
+    return unrecorded
 end
 
 function DE:AddFromBags()
@@ -292,8 +298,11 @@ function DE:AddFromBags()
     end
     local recorded = ns.charDB.recorded
     ForEachBagItem(function(bag, slot, info)
+        if not ns:IsDisenchantableItem(info) or ns.db.excluded[info.itemID] then
+            return
+        end
         local guid = GetBagItemGUID(bag, slot)
-        if guid and not recorded[guid] and self:IsListable(bag, slot, info) and not ns.db.excluded[info.itemID] then
+        if guid and not recorded[guid] and self:IsListable(bag, slot, info) then
             recorded[guid] = info.itemID
         end
     end)

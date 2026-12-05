@@ -505,7 +505,7 @@ function UI:Refresh()
             buttonText, enabled = L.STOP, not run.stopRequested
         end
     else
-        local ok, result = ns:CanStart()
+        local ok, result = ns:CanStart(sendable)
         buttonText, enabled = L.SEND, ok
         if ns.message and ns.messageFor ~= "groups" then
             statusText, kind = ns.message, ns.messageKind

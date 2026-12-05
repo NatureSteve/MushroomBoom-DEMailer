@@ -538,7 +538,8 @@ function ns:IsMailOpen()
 end
 
 -- Returns true plus the number of items to send, or false plus the reason.
-function ns:CanStart()
+-- sendable: the count from a ScanBags() the caller just did (saves a scan).
+function ns:CanStart(sendable)
     if not self:IsMailOpen() then
         return false, L.NEED_MAILBOX
     end
@@ -552,7 +553,7 @@ function ns:CanStart()
     if self:IsSelf(recipient) then
         return false, L.IS_SELF
     end
-    local sendable = self:CountSendable()
+    sendable = sendable or self:CountSendable()
     if sendable == 0 then
         return false, L.NOTHING
     end
