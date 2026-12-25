@@ -1045,7 +1045,7 @@ local function SetNumber(rest, usage, setter, message, allowOff)
         end
         setter(id, nil)
         Print(message:format(Groups:GetPath(id), L.G_SAME_AS_ABOVE))
-    elseif allowOff and (lower == "off" or lower == "none" or lower == "no") then
+    elseif allowOff and (lower == "off" or lower == "none" or lower == "no" or tonumber(value) == 0) then
         setter(id, false)
         Print(message:format(Groups:GetPath(id), L.G_NO_CAP))
     else
