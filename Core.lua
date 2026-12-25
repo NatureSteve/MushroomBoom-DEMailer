@@ -941,7 +941,7 @@ function ns:MAIL_SHOW()
 end
 
 function ns:TryAutoSend()
-    if self.run or not self:IsMailOpen() then
+    if self.run or not self:IsMailOpen() or not self.db.autoSend then
         return
     end
     local ok, sendable = self:CanStart()

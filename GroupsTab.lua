@@ -489,7 +489,8 @@ function ns:SetGroupsAutoSend(enabled)
 end
 
 function Tab:TryAutoSend(attempt)
-    if not ns:IsMailOpen() then
+    -- It may have been switched off while waiting for the Disenchant tab.
+    if not ns:IsMailOpen() or not ns.db.groupsAutoSend then
         return
     end
     if ns.run then
