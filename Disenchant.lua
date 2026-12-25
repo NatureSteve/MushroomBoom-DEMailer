@@ -392,6 +392,7 @@ function DE:CaptureLoot()
     end
     if #results > 0 then
         self.lootDeadline = nil
+        self.lootCounted = self.casting -- before the cast reported success
         self:AddResults(results)
     end
 end
@@ -506,6 +507,7 @@ end
 function DE:UNIT_SPELLCAST_START(_, _, spellID)
     if self:IsDisenchantSpell(spellID) then
         self.casting = true
+        self.lootCounted = nil
         self.lootDeadline = GetTime() + CAST_LOOT_WINDOW
         self:Refresh()
     end
@@ -516,7 +518,7 @@ function DE:UNIT_SPELLCAST_SUCCEEDED(_, _, spellID)
         return
     end
     self.casting = false
-    self.lootDeadline = GetTime() + LOOT_WINDOW
+    self.lootDeadline = not self.lootCounted and (GetTime() + LOOT_WINDOW) or nil
     if self.pending then
         self.failures[self.pending.guid] = nil
     end
