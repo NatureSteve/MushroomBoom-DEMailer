@@ -110,6 +110,7 @@ function ns:StartGroups(trigger, fromClick, all)
     self.run = {
         trigger = trigger,
         groups = {
+            all = all,
             queue = queue,
             index = 1,
             split = {},    -- [itemID] = { bag, slot, count, fromBag, fromSlot } once split
@@ -139,6 +140,24 @@ function ns:CountGroupItemsLeft()
         total = total + Remaining(entry)
     end
     return total
+end
+
+-- True if something still to be sent no longer belongs to a group that sends
+-- to the recipient it was planned for.
+function ns:GroupRunOutdated()
+    local g = self.run.groups
+    local sendSet = Groups:GetSendSet(g.all)
+    for _, entry in ipairs(g.queue) do
+        for itemID, count in pairs(entry.remaining) do
+            if count > 0 then
+                local id = Groups:GetGroupOfItem(itemID)
+                if not id or not sendSet[id] or Groups:Resolve(id):lower() ~= entry.name:lower() then
+                    return true
+                end
+            end
+        end
+    end
+    return false
 end
 
 -- "Alchy and Smith", for the messages at the end.

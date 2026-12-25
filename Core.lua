@@ -571,11 +571,16 @@ end
 function ns:Start(trigger, fromClick)
     local run = self.run
     if run then
-        if run.state == "paused" then
+        if run.state ~= "paused" then
+            return false
+        end
+        if run.groups or self:GetRecipient() == run.recipient then
             self:SendNextLetter(fromClick)
             return true
         end
-        return false
+        -- You picked another enchanter while the run was paused: start over,
+        -- so the next letter goes to the name that's shown now.
+        self:Finish("stopped")
     end
 
     local ok, result = self:CanStart()
@@ -626,6 +631,10 @@ function ns:SendNextLetter(fromClick)
         return self:Finish("closed")
     end
     if run.stopRequested then
+        return self:Finish("stopped")
+    end
+    -- The groups changed while the run was paused: don't send the old plan.
+    if run.state == "paused" and run.groups and self:GroupRunOutdated() then
         return self:Finish("stopped")
     end
 
