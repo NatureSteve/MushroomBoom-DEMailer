@@ -487,6 +487,9 @@ end
 
 function Groups:Rename(id, name)
     local group = self:Get(id)
+    if not group then -- deleted while the name prompt was open
+        return nil, L.G_ERR_NOT_FOUND:format(tostring(name))
+    end
     local err
     name, err = CheckName(name)
     if not name then
