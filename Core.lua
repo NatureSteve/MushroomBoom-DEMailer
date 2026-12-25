@@ -654,6 +654,9 @@ function ns:SendNextLetter(fromClick)
     if CountAttachments() > 0 then
         return self:Finish("attachments")
     end
+    if HasPendingMoney() then
+        return self:Finish("money")
+    end
     if CursorHasItem() then
         return self:Finish("cursor")
     end
@@ -835,6 +838,8 @@ function ns:Finish(result, detail)
         msg, kind = L.REFUND, "bad"
     elseif result == "attachments" then
         msg, kind = L.HAS_ATTACHMENTS, "bad"
+    elseif result == "money" then
+        msg, kind = L.HAS_MONEY, "bad"
     end
     if run.skipped and result == "done" and run.items > 0 then
         msg = msg .. " " .. L.SKIPPED
@@ -849,7 +854,7 @@ function ns:Finish(result, detail)
         end
         self:SetMessage(nil)
     else
-        self:SetMessage(msg, kind, result ~= "cursor" and result ~= "attachments", run.groups and "groups" or nil)
+        self:SetMessage(msg, kind, result ~= "cursor" and result ~= "attachments" and result ~= "money", run.groups and "groups" or nil)
         -- Keep a record in chat of what went out, and of problems with
         -- automatic sends (the Disenchant tab may not be open).
         if msg and (run.items > 0 or (run.trigger == "auto" and kind == "bad")) then
