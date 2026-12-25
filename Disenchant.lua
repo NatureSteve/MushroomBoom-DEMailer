@@ -150,7 +150,8 @@ function DE:Start()
         return
     end
     ForEachBagItem(function(bag, slot, info)
-        if ns:IsDisenchantableItem(info) then
+        -- No quality yet means the item's data hasn't loaded: it's still yours.
+        if not ns.GetQuality(info) or ns:IsDisenchantableItem(info) then
             local guid = GetBagItemGUID(bag, slot)
             if guid then
                 self.known[guid] = true
@@ -186,6 +187,18 @@ function DE:Sync(stockOnly)
     local present, count, listedNew = {}, 0, false
     ForEachBagItem(function(bag, slot, info)
         count = count + 1
+        if not ns.GetQuality(info) then
+            -- The item's data hasn't loaded, so it can't be judged yet: keep
+            -- its record, and when taking stock note it as already yours.
+            local guid = GetBagItemGUID(bag, slot)
+            if guid then
+                present[guid] = true
+                if stockOnly then
+                    self.known[guid] = true
+                end
+            end
+            return
+        end
         if not ns:IsDisenchantableItem(info) then
             return
         end
