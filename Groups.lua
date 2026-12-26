@@ -123,7 +123,7 @@ function Groups:Init()
     local groups = db.groups
 
     for id, group in pairs(groups) do
-        if type(id) ~= "number" or type(group) ~= "table" then
+        if type(id) ~= "number" or id < 1 or type(group) ~= "table" then
             groups[id] = nil
         else
             if type(group.name) ~= "string" or Trim(group.name) == "" then
@@ -141,8 +141,14 @@ function Groups:Init()
             if group.keep ~= nil and type(group.keep) ~= "number" then
                 group.keep = nil
             end
+            if group.keep then
+                group.keep = math.max(0, math.floor(group.keep))
+            end
             if group.cap ~= nil and group.cap ~= false and type(group.cap) ~= "number" then
                 group.cap = nil
+            end
+            if group.cap then
+                group.cap = math.floor(group.cap)
             end
             if id >= db.nextGroupId then
                 db.nextGroupId = id + 1
@@ -153,6 +159,18 @@ function Groups:Init()
     for id, group in pairs(groups) do
         if group.parent ~= nil and (group.parent == id or not groups[group.parent]) then
             group.parent = nil
+        end
+    end
+
+    for key, list in pairs(db.groupRecipients) do
+        if type(list) ~= "table" then
+            db.groupRecipients[key] = nil
+        else
+            for id, name in pairs(list) do
+                if type(name) ~= "string" then
+                    list[id] = nil
+                end
+            end
         end
     end
 
