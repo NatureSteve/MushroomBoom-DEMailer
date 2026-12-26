@@ -216,6 +216,9 @@ function DE:Sync(stockOnly)
             end
         end
     end)
+    if count == 0 and stockOnly then
+        self.needsStock = true -- take stock once there's something to see
+    end
     if count > 0 then -- 0: bags not loaded yet
         for guid in pairs(recorded) do
             if not present[guid] then
@@ -379,7 +382,8 @@ function DE:CaptureLoot()
     for slot = 1, GetNumLootItems() do
         local link = GetLootSlotLink(slot)
         local icon, name, quantity, _, quality = GetLootSlotInfo(slot)
-        if link and name and quantity and not IsSecret(link) and not IsSecret(quantity) and quantity > 0 then
+        if link and name and quantity and not IsSecret(link) and not IsSecret(name) and not IsSecret(quality)
+            and not IsSecret(quantity) and quantity > 0 then
             results[#results + 1] = {
                 itemID = tonumber(link:match("item:(%d+)")),
                 link = link,
@@ -491,15 +495,18 @@ end
 
 function DE:PLAYER_INTERACTION_MANAGER_FRAME_SHOW(interactionType)
     if PAUSING_WINDOWS[interactionType] then
-        self.pausedBy[interactionType] = true
+        self.pausedBy[interactionType] = {} -- a new one each time it opens
     end
 end
 
 function DE:PLAYER_INTERACTION_MANAGER_FRAME_HIDE(interactionType)
     if PAUSING_WINDOWS[interactionType] then
         -- Let the last bag updates from the bank arrive before recording again.
+        local opened = self.pausedBy[interactionType]
         C_Timer.After(0.5, function()
-            self.pausedBy[interactionType] = nil
+            if self.pausedBy[interactionType] == opened then -- not opened again
+                self.pausedBy[interactionType] = nil
+            end
         end)
     end
 end
