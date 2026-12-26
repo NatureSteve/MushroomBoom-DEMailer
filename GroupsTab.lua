@@ -461,6 +461,7 @@ function Tab:Refresh()
         else
             local current = run.letters + 1
             text = run.state == "waiting" and L.WAITING
+                or run.state == "sending" and run.asked and L.ASKED:format(run.recipient)
                 or L.SENDING:format(current, math.max(current, run.totalLetters or current), run.recipient)
             buttonText, enabled = L.STOP, not run.stopRequested
         end

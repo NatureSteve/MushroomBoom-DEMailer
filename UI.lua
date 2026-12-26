@@ -499,6 +499,8 @@ function UI:Refresh()
             local total = math.max(current, run.groups and run.totalLetters or (run.letters + inFlight + letters))
             if run.state == "waiting" then
                 statusText = L.WAITING
+            elseif run.state == "sending" and run.asked then
+                statusText = L.ASKED:format(run.recipient)
             else
                 statusText = L.SENDING:format(current, total, run.recipient)
             end

@@ -270,6 +270,7 @@ function Wow.New()
         assert(#letter > 0, "an empty letter")
         local record = { to = to, money = W.money, cod = W.cod }
         for _, item in ipairs(letter) do record[item.id] = (record[item.id] or 0) + item.count end
+        if W.asks then W.Fire("SECURE_TRANSFER_CONFIRM_SEND_MAIL") end -- the game's "someone you don't know?"
         if W.answer then
             W.After(W.answer, function()
                 table.insert(W.sent, record)

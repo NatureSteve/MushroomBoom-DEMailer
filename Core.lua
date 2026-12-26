@@ -45,6 +45,7 @@ L.SENDING           = "Sending letter %d of %d to %s..."
 L.WAITING           = "Waiting for the mailbox..."
 L.PAUSED            = "Letter %d sent. The game wants a click for each letter: press Send Next Letter."
 L.DONE              = "Sent %d |4item:items; to %s in %d |4letter:letters;."
+L.ASKED             = "The game asks about %s: answer its question. If you said no, press Stop."
 L.STOPPED           = "Stopped. Sent %d |4item:items; to %s."
 L.FAILED            = "The letter could not be sent: %s"
 L.UNKNOWN_ERROR     = "the mailbox refused it."
@@ -627,12 +628,12 @@ function ns:Stop()
     if not run then
         return
     end
-    if run.state == "sending" then
+    if run.state == "sending" and not run.asked then
         -- The current letter is already on its way; stop after it.
         run.stopRequested = true
         self:Notify()
     else
-        if run.state == "attaching" then -- otherwise anything in the letter is yours
+        if run.state == "attaching" or run.asked then -- otherwise anything in the letter is yours
             self:ReturnAttachments()
         end
         self:Finish("stopped")
@@ -776,6 +777,7 @@ function ns:DoSend(fromClick)
     run.state = "sending"
     run.fromClick = fromClick and true or false
     run.lastError = nil
+    run.asked = nil
     run.token = run.token + 1
     local token = run.token
     self:Notify()
@@ -783,7 +785,7 @@ function ns:DoSend(fromClick)
     SendMail(run.recipient, run.subject or L.SUBJECT, "")
 
     C_Timer.After(SEND_TIMEOUT, function()
-        if self.run == run and run.state == "sending" and run.token == token then
+        if self.run == run and run.state == "sending" and run.token == token and not run.asked then
             self:OnSendTimeout()
         end
     end)
@@ -926,6 +928,7 @@ for _, event in ipairs({
 }) do
     events:RegisterEvent(event)
 end
+pcall(events.RegisterEvent, events, "SECURE_TRANSFER_CONFIRM_SEND_MAIL") -- not in every version of the game
 
 function ns:InitUI()
     if self.db and self.UI and not self.UI.created and MailFrame then
@@ -1044,6 +1047,17 @@ function ns:MAIL_SEND_SUCCESS()
             self:SendNextLetter(false)
         end
     end)
+end
+
+-- The game wants to know if you really mean this recipient. It doesn't tell
+-- addons when you say no, and a yes sends what is in the letter by then: so
+-- leave the items in it for as long as you think about it.
+function ns:SECURE_TRANSFER_CONFIRM_SEND_MAIL()
+    local run = self.run
+    if run and run.state == "sending" then
+        run.asked = true
+        self:Notify()
+    end
 end
 
 function ns:MAIL_FAILED()
