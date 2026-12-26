@@ -488,16 +488,20 @@ function ns:SetGroupsAutoSend(enabled)
     self:OnSettingsChanged()
 end
 
-function Tab:TryAutoSend(attempt)
-    -- It may have been switched off while waiting for the Disenchant tab.
-    if not ns:IsMailOpen() or not ns.db.groupsAutoSend then
+function Tab:TryAutoSend(attempt, visit)
+    -- It may have been switched off while waiting for the Disenchant tab, or
+    -- the mailbox closed and opened again.
+    if visit ~= self.visit or not ns:IsMailOpen() or not ns.db.groupsAutoSend then
         return
+    end
+    if ns.run and ns.run.groups then
+        return -- you pressed Send yourself
     end
     if ns.run then
         -- Probably the Disenchant tab sending: try again when it's done.
         if attempt < AUTO_RETRIES then
             C_Timer.After(1, function()
-                Tab:TryAutoSend(attempt + 1)
+                Tab:TryAutoSend(attempt + 1, visit)
             end)
         end
         return
@@ -522,9 +526,11 @@ events:SetScript("OnEvent", function()
         return
     end
     Tab:OnMailShow()
+    Tab.visit = (Tab.visit or 0) + 1
+    local visit = Tab.visit
     if ns.db.groupsAutoSend and not IsShiftKeyDown() then
         C_Timer.After(1, function()
-            Tab:TryAutoSend(1)
+            Tab:TryAutoSend(1, visit)
         end)
     end
 end)

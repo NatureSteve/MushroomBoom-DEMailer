@@ -24,6 +24,15 @@ local function Remaining(entry)
     return total
 end
 
+-- How many of an item its stacks (from Groups:ScanBags) hold.
+local function CountStacks(stacks)
+    local total = 0
+    for _, stack in ipairs(stacks or {}) do
+        total = total + stack.count
+    end
+    return total
+end
+
 local function EmptySlotIn(bag, exceptBag, exceptSlot)
     for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
         if not C_Container.GetContainerItemInfo(bag, slot)
@@ -62,8 +71,14 @@ end
 -- Sends the checked groups (or every group when all is true). Returns true,
 -- or false and the reason it can't start.
 function ns:StartGroups(trigger, fromClick, all)
+    if fromClick and self.GroupsEditor then
+        self.GroupsEditor:FinishEdits() -- a name still being typed counts
+    end
     local run = self.run
     if run then
+        if not run.groups then
+            return false, L.GT_BUSY
+        end
         if run.state == "paused" then
             self:SendNextLetter(fromClick)
             return true
@@ -115,6 +130,8 @@ function ns:StartGroups(trigger, fromClick, all)
             index = 1,
             split = {},    -- [itemID] = { bag, slot, count, fromBag, fromSlot } once split
             letter = {},   -- what the letter on its way holds: [itemID] = count
+            had = {},      -- what the bags held before that letter: [itemID] = count
+            unsure = nil,  -- true when the mailbox never answered for that letter
             sentTo = {},   -- recipients that got something, in order
         },
         recipient = queue[1].name,
@@ -276,6 +293,21 @@ function ns:SendNextGroupLetter(fromClick)
     local run = self.run
     local g = run.groups
     local max = ns.MAX_ATTACHMENTS
+    local stacks = Groups:ScanBags()
+
+    -- The mailbox didn't answer for the last letter. What's no longer in the
+    -- bags went out after all: don't send that much again.
+    if g.unsure then
+        g.unsure = nil
+        for itemID, count in pairs(g.letter) do
+            g.letter[itemID] = math.max(0, math.min(count, g.had[itemID] - CountStacks(stacks[itemID])))
+        end
+        local sent = self:OnGroupLetterSent()
+        if sent > 0 then
+            run.items = run.items + sent
+            run.letters = run.letters + 1
+        end
+    end
 
     -- Move on past recipients who have everything.
     while g.queue[g.index] and Remaining(g.queue[g.index]) == 0 do
@@ -288,7 +320,6 @@ function ns:SendNextGroupLetter(fromClick)
     run.recipient = entry.name
 
     -- Fill a letter from what's in the bags right now.
-    local stacks = Groups:ScanBags()
     local picks = {}
     for _, itemID in ipairs(entry.order) do
         local need = entry.remaining[itemID]
@@ -297,6 +328,12 @@ function ns:SendNextGroupLetter(fromClick)
             if not list then
                 entry.remaining[itemID] = 0 -- gone from the bags since the plan
             else
+                -- Used some up, or raised "keep", since the plan: still keep enough.
+                local _, keep = Groups:Resolve(Groups:GetGroupOfItem(itemID))
+                need = math.min(need, math.max(0, CountStacks(list) - keep))
+                entry.remaining[itemID] = need
+            end
+            if list and need > 0 then
                 local split = g.split[itemID]
                 if split and split.used then
                     split = nil -- already sent; plan the rest from whole stacks
@@ -333,8 +370,10 @@ function ns:SendNextGroupLetter(fromClick)
     end
 
     run.state = "attaching"
+    run.filled = {}
     SetSendMailShowing(true)
     wipe(g.letter)
+    wipe(g.had)
     local attached = 0
     for _, pick in ipairs(picks) do
         local slotIndex = ns.FirstFreeAttachmentSlot()
@@ -346,6 +385,9 @@ function ns:SendNextGroupLetter(fromClick)
         local ok = CursorHasItem()
         if ok then
             ClickSendMailItemButton(slotIndex)
+            if self.run ~= run then -- the game asked about a refund
+                return ClearCursor()
+            end
             if CursorHasItem() then
                 ClearCursor()
                 ok = false
@@ -353,7 +395,9 @@ function ns:SendNextGroupLetter(fromClick)
         end
         if ok then
             attached = attached + 1
+            run.filled[slotIndex] = true
             g.letter[itemID] = (g.letter[itemID] or 0) + stack.count
+            g.had[itemID] = CountStacks(stacks[itemID])
             local split = g.split[itemID]
             if split and split.bag == stack.bag and split.slot == stack.slot then
                 split.used = true

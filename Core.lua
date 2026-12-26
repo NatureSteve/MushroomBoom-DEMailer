@@ -49,6 +49,7 @@ L.STOPPED           = "Stopped. Sent %d |4item:items; to %s."
 L.FAILED            = "The letter could not be sent: %s"
 L.UNKNOWN_ERROR     = "the mailbox refused it."
 L.NOTHING_ATTACHED  = "no items could be attached."
+L.LETTER_CHANGED    = "something else was put into it."
 L.TIMEOUT           = "The mailbox didn't answer. Your items are back in your bags. Try again in a moment."
 L.FORBIDDEN         = "The game blocked DE Mailer from sending mail."
 L.REFUND            = "An item asked for a refund confirmation. Answer the popup, then press Send again."
@@ -234,9 +235,17 @@ local function CopyDefaults(src, dst)
                 dst[key] = {}
             end
             CopyDefaults(value, dst[key])
-        elseif dst[key] == nil then
+        elseif type(dst[key]) ~= type(value) then -- missing or damaged
             dst[key] = value
         end
+    end
+end
+
+-- A saved window position the game can use, or nil.
+local function CheckPosition(position)
+    if type(position) == "table" and type(position[1]) == "string" and type(position[2]) == "string"
+        and type(position[3]) == "number" and type(position[4]) == "number" then
+        return position
     end
 end
 
@@ -326,8 +335,14 @@ end
 
 function ns:IsSelf(name)
     local who, realm = strsplit("-", name, 2)
-    local me = UnitName("player")
-    if not who or not me or who:lower() ~= me:lower() then
+    -- Characters have a first name and a surname ("Botlead Tester"). The first
+    -- name alone could be you as well, so it counts too.
+    local me, surname = UnitName("player")
+    if IsSecret(me) or IsSecret(surname) or not who or not me then
+        return false
+    end
+    who, me = who:lower(), me:lower()
+    if who ~= me and not (surname and surname ~= "" and who == me .. " " .. surname:lower()) then
         return false
     end
     if realm and realm ~= "" then
@@ -617,7 +632,9 @@ function ns:Stop()
         run.stopRequested = true
         self:Notify()
     else
-        self:ReturnAttachments()
+        if run.state == "attaching" then -- otherwise anything in the letter is yours
+            self:ReturnAttachments()
+        end
         self:Finish("stopped")
     end
 end
@@ -633,8 +650,13 @@ function ns:SendNextLetter(fromClick)
     if run.stopRequested then
         return self:Finish("stopped")
     end
-    -- The groups changed while the run was paused: don't send the old plan.
-    if run.state == "paused" and run.groups and self:GroupRunOutdated() then
+    -- The groups or your enchanter changed since the last letter: don't send
+    -- the old plan or to the old name.
+    if run.groups then
+        if self:GroupRunOutdated() then
+            return self:Finish("stopped")
+        end
+    elseif self:GetRecipient() ~= run.recipient then
         return self:Finish("stopped")
     end
 
@@ -672,6 +694,7 @@ function ns:SendNextLetter(fromClick)
     end
 
     run.state = "attaching"
+    run.filled = {} -- the letter's slots that hold our items
     SetSendMailShowing(true)
 
     -- Fill the letter, skipping anything the mailbox refuses.
@@ -685,6 +708,9 @@ function ns:SendNextLetter(fromClick)
             C_Container.PickupContainerItem(item.bag, item.slot)
             if CursorHasItem() then
                 ClickSendMailItemButton(slotIndex)
+                if self.run ~= run then -- the game asked about a refund
+                    return ClearCursor()
+                end
                 if CursorHasItem() then
                     -- The mailbox wouldn't take it; put it back and skip it.
                     ClearCursor()
@@ -692,6 +718,7 @@ function ns:SendNextLetter(fromClick)
                     run.skipped = true
                 else
                     attached = attached + 1
+                    run.filled[slotIndex] = true
                 end
             else
                 self.unmailable[item.itemID] = true
@@ -734,6 +761,17 @@ function ns:DoSend(fromClick)
     if count == 0 then
         return self:Finish("failed", L.NOTHING_ATTACHED)
     end
+    -- While the letter filled up, you may have added something yourself.
+    if HasPendingMoney() then
+        self:ReturnAttachments()
+        return self:Finish("money")
+    end
+    for i = 1, MAX_ATTACHMENTS do
+        if HasSendMailItem(i) and not run.filled[i] then
+            self:ReturnAttachments()
+            return self:Finish("failed", L.LETTER_CHANGED)
+        end
+    end
     run.attached = count
     run.state = "sending"
     run.fromClick = fromClick and true or false
@@ -757,6 +795,10 @@ function ns:OnSendTimeout()
         return
     end
     self:ReturnAttachments()
+    if run.groups then
+        -- It may have gone out all the same: see before the next letter.
+        run.groups.unsure = true
+    end
     if not run.fromClick and not self.needsClick then
         -- Nothing happened without a click; assume the game wants one.
         self:PauseForClick()
@@ -792,12 +834,13 @@ function ns:CountLeftToSend()
     return self:CountSendable()
 end
 
-function ns:ReturnAttachments()
+-- except: a slot to leave alone.
+function ns:ReturnAttachments(except)
     if not self:IsMailOpen() then
         return
     end
     for i = 1, MAX_ATTACHMENTS do
-        if HasSendMailItem(i) then
+        if i ~= except and HasSendMailItem(i) then
             ClickSendMailItemButton(i, true)
         end
     end
@@ -907,6 +950,13 @@ function ns:ADDON_LOADED(name)
         DEMailerDB = type(DEMailerDB) == "table" and DEMailerDB or {}
         CopyDefaults(DEFAULTS, DEMailerDB)
         self.db = DEMailerDB
+        for key, name in pairs(self.db.recipients) do
+            if type(name) ~= "string" then
+                self.db.recipients[key] = nil
+            end
+        end
+        self.db.disenchant.position = CheckPosition(self.db.disenchant.position)
+        self.db.groupsEditorPosition = CheckPosition(self.db.groupsEditorPosition)
         DEMailerCharDB = type(DEMailerCharDB) == "table" and DEMailerCharDB or {}
         DEMailerCharDB.recorded = type(DEMailerCharDB.recorded) == "table" and DEMailerCharDB.recorded or {}
         self.charDB = DEMailerCharDB
@@ -927,6 +977,8 @@ end
 
 function ns:MAIL_SHOW()
     self.mailOpen = true
+    self.mailVisit = (self.mailVisit or 0) + 1
+    local visit = self.mailVisit
     self:SetMessage(nil)
     self:InitUI()
     if self.UI and self.UI.OnMailShow then
@@ -934,7 +986,9 @@ function ns:MAIL_SHOW()
     end
     if self.db and self.db.autoSend and not IsShiftKeyDown() then
         C_Timer.After(AUTO_SEND_DELAY, function()
-            self:TryAutoSend()
+            if self.mailVisit == visit then -- not closed and opened again
+                self:TryAutoSend()
+            end
         end)
     end
     self:Notify()
@@ -1001,8 +1055,10 @@ function ns:MAIL_FAILED()
     end
 end
 
-function ns:MAIL_LOCK_SEND_ITEMS()
+function ns:MAIL_LOCK_SEND_ITEMS(slotIndex)
     if self.run then
+        -- The popup is about the item in slotIndex; it takes care of that one.
+        self:ReturnAttachments(slotIndex)
         self:Finish("refund")
     end
 end
