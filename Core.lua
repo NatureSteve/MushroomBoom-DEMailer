@@ -1082,6 +1082,15 @@ function ns:UI_ERROR_MESSAGE(_, message)
     if run and (run.state == "sending" or run.state == "attaching")
         and type(message) == "string" and not IsSecret(message) then
         run.lastError = message
+        -- A first name alone: the game refuses the letter by itself, so no
+        -- MAIL_FAILED will come.
+        if run.state == "sending" and message == ERR_FULL_NAME_REQUIRED then
+            C_Timer.After(0, function()
+                if self.run == run and run.state == "sending" then
+                    self:MAIL_FAILED()
+                end
+            end)
+        end
     end
 end
 

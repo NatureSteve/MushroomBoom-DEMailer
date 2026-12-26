@@ -144,6 +144,22 @@ return function(T)
         eq(#W.sent, 1, "letters")
     end)
 
+    test("a first name alone: says what the game wants, not that it wants clicks", function()
+        local ns, W = start(swords(2))
+        ERR_FULL_NAME_REQUIRED = "Please enter a full character name."
+        ns:SetRecipient("Ann")
+        W.OpenMail()
+        W.answer = false
+        ns:Start("click", true)
+        W.Run(1)
+        W.Fire("UI_ERROR_MESSAGE", 457, ERR_FULL_NAME_REQUIRED)
+        W.Run(1)
+        eq(ns.run, nil, "run")
+        eq(ns.needsClick or false, false, "clicks")
+        eq(next(W.attached), nil, "items in the letter")
+        eq(ns.message:find("full character name", 1, true) ~= nil, true, "message")
+    end)
+
     test("Stop after saying no to the game's question gives the items back", function()
         local ns, W = start(swords(2))
         ns:SetRecipient("Ann Oak")
