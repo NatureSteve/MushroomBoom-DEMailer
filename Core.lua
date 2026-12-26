@@ -929,6 +929,7 @@ for _, event in ipairs({
     events:RegisterEvent(event)
 end
 pcall(events.RegisterEvent, events, "SECURE_TRANSFER_CONFIRM_SEND_MAIL") -- not in every version of the game
+pcall(events.RegisterEvent, events, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
 
 function ns:InitUI()
     if self.db and self.UI and not self.UI.created and MailFrame then
@@ -1018,6 +1019,16 @@ function ns:MAIL_CLOSED()
         self:Finish("closed")
     end
     self:SetMessage(nil)
+end
+
+-- Forever does not send MAIL_CLOSED when the mailbox closes, only this one
+-- with the kind of window.
+local MAILBOX = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.MailInfo or 17
+
+function ns:PLAYER_INTERACTION_MANAGER_FRAME_HIDE(kind)
+    if kind == MAILBOX and self.mailOpen then
+        self:MAIL_CLOSED()
+    end
 end
 
 function ns:MAIL_SEND_SUCCESS()

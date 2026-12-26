@@ -144,6 +144,23 @@ return function(T)
         eq(#W.sent, 1, "letters")
     end)
 
+    test("closing the mailbox ends the run, though the game sends no MAIL_CLOSED", function()
+        local ns, W = start(swords(2))
+        ns:SetRecipient("Ann Lee")
+        W.OpenMail()
+        W.answer = false
+        ns:Start("click", true)
+        W.Run(1)
+        eq(ns.run ~= nil, true, "sending")
+        W.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5)
+        eq(ns.run ~= nil, true, "a vendor's window is not the mailbox")
+        W.attached = {}
+        W.G.MailFrame:Hide()
+        W.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17)
+        eq(ns.run, nil, "run")
+        eq(ns:IsMailOpen(), false, "open")
+    end)
+
     test("a first name alone: says what the game wants, not that it wants clicks", function()
         local ns, W = start(swords(2))
         ERR_FULL_NAME_REQUIRED = "Please enter a full character name."
