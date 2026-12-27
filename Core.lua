@@ -935,12 +935,18 @@ for _, event in ipairs({
     "ADDON_LOADED", "PLAYER_LOGIN",
     "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "MAIL_LOCK_SEND_ITEMS",
     "UI_ERROR_MESSAGE", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
-    "BAG_UPDATE_DELAYED",
+    "BAG_UPDATE_DELAYED", "PLAYER_LEAVING_WORLD",
 }) do
     events:RegisterEvent(event)
 end
 pcall(events.RegisterEvent, events, "SECURE_TRANSFER_CONFIRM_SEND_MAIL") -- not in every version of the game
 pcall(events.RegisterEvent, events, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+
+-- An addon's question left open through a loading screen makes the game block its own guild window
+-- and blame the addon. Closing it answers nothing.
+function ns:PLAYER_LEAVING_WORLD()
+    StaticPopup_Hide("DEMAILER_RESET_KEPT")
+end
 
 function ns:InitUI()
     if self.db and self.UI and not self.UI.created and MailFrame then

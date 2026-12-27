@@ -213,4 +213,12 @@ return function(T)
         eq(ns.run, nil, "run")
         eq(next(W.attached), nil, "items in the letter")
     end)
+
+    test("our question does not stay open through a loading screen", function()
+        local _, W = start()
+        local hidden
+        W.G.StaticPopup_Hide = function(which) hidden = which end
+        W.Fire("PLAYER_LEAVING_WORLD")
+        eq(hidden, "DEMAILER_RESET_KEPT", "closed")
+    end)
 end
