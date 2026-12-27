@@ -38,6 +38,16 @@ return function(T)
         eq(#W.sent, 2, "letters")
     end)
 
+    test("items marked to keep in Mushroom Boomer stay out of groups", function()
+        local ns, W = herbs(1, 0, nil, function(W)
+            W.G.MushroomBoomer = { IsKept = function(_, id) return id == HERB end }
+        end)
+        W.OpenMail()
+        ns:StartGroups("click", true)
+        W.Run(10)
+        eq(W.Got("Ann Oak", HERB), 0, "herbs")
+    end)
+
     test("a group that goes to you by your full name is skipped", function()
         local ns, W, id = herbs(1)
         ns.Groups:SetRecipient(id, "Botlead Tester")

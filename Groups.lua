@@ -684,7 +684,8 @@ function Groups:ScanBags()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             local itemID = info and info.itemID
             if itemID and self.itemIndex[itemID] and not info.isBound and not info.isLocked
-                and not ns.unmailable[itemID] and not ns.IsRefundable(bag, slot) then
+                and not ns.unmailable[itemID] and not ns.IsRefundable(bag, slot)
+                and not ns.IsProtected(bag, slot, itemID) then
                 local list = stacks[itemID]
                 if not list then
                     list = {}

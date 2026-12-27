@@ -231,21 +231,12 @@ function DE:Sync(stockOnly)
 end
 
 -- Gear that can go on the list: disenchantable, a quality you chose, not a
--- vendor purchase you can still refund, and not part of an equipment set.
+-- vendor purchase you can still refund, and not protected (equipment set, keep mark).
 function DE:IsListable(bag, slot, info)
     if not ns:IsDisenchantableItem(info) or not ns:IsQualityEnabled(info) then
         return false
     end
-    if ns.IsRefundable(bag, slot) then
-        return false
-    end
-    if C_Container.GetContainerItemEquipmentSetInfo then
-        local inSet = C_Container.GetContainerItemEquipmentSetInfo(bag, slot)
-        if inSet then
-            return false
-        end
-    end
-    return true
+    return not ns.IsRefundable(bag, slot) and not ns.IsProtected(bag, slot, info.itemID)
 end
 
 -- The list in bag order, including gear you keep or that couldn't be

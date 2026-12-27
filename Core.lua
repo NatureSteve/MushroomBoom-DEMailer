@@ -453,6 +453,16 @@ end
 -- Finding disenchantable gear
 -------------------------------------------------------------------------------
 
+-- Items to leave alone: part of an equipment set, or marked to keep in
+-- Mushroom Boomer (if that addon is there).
+function ns.IsProtected(bag, slot, itemID)
+    if C_Container.GetContainerItemEquipmentSetInfo and C_Container.GetContainerItemEquipmentSetInfo(bag, slot) then
+        return true
+    end
+    local boomer = _G.MushroomBoomer
+    return boomer ~= nil and boomer.IsKept ~= nil and boomer:IsKept(itemID) == true
+end
+
 -- Weapons and armor of the chosen qualities that aren't bound, so they can
 -- be mailed. Cosmetic items, shirts, tabards and fishing poles can't be
 -- disenchanted and are left alone.
@@ -463,7 +473,7 @@ function ns:IsCandidate(bag, slot, info)
     if not self:IsQualityEnabled(info) or not self:IsDisenchantableItem(info) then
         return false
     end
-    if IsRefundable(bag, slot) then
+    if IsRefundable(bag, slot) or ns.IsProtected(bag, slot, info.itemID) then
         return false
     end
     return true
