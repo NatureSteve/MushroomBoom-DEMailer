@@ -113,6 +113,20 @@ local function KeptLabel()
     return (count > 0) and L.KEPT_RESET:format(count) or L.KEPT_NONE
 end
 
+-- One click on "Reset" would send everything you kept, so it asks first.
+if StaticPopupDialogs then
+    StaticPopupDialogs.DEMAILER_RESET_KEPT = {
+        text = L.KEPT_RESET_ASK,
+        button1 = YES,
+        button2 = NO,
+        OnAccept = function() ns:ResetExcluded() end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+    }
+end
+
 -- Row buttons are shared between rows by the Options window, so only touch
 -- one if it is still showing the text we gave it.
 local function UpdateRowButton(button, text)
@@ -179,7 +193,9 @@ function Options:Create()
 
     local keptRow = CreateSettingsButtonInitializer(L.KEPT_ITEMS, KeptLabel, function(button)
         Options.keptButton = RememberRowButton(button)
-        ns:ResetExcluded()
+        if ns:CountExcluded() > 0 then
+            StaticPopup_Show("DEMAILER_RESET_KEPT", ns:CountExcluded())
+        end
     end, L.KEPT_ITEMS_TIP, false)
     layout:AddInitializer(keptRow)
 
