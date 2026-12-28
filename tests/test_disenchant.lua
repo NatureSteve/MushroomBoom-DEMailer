@@ -19,6 +19,49 @@ return function(T)
         eq(items[1].itemID, CLOAK, "item")
     end)
 
+    test("Add from Bags asks first, and a no adds nothing", function()
+        local ns, W = enchanter(function(W) W.Give(0, 1, SWORD) W.Give(0, 2, CLOAK) end)
+        ns.DE:OpenWindow()
+        ns.DEFrame.addButton:Click()
+        eq(#ns.DE:GetList(), 0, "listed before the answer")
+        eq(W.popup.text:find("Add 2 ", 1, true) ~= nil, true, "names how many")
+        W.Answer(2)
+        eq(#ns.DE:GetList(), 0, "listed after no")
+        ns.DEFrame.addButton:Click()
+        W.Answer(1)
+        eq(#ns.DE:GetList(), 2, "listed after yes")
+        eq(select(3, ns.DE:GetList()), 0, "left to add")
+        ns.DEFrame.addButton:Click()
+        eq(W.popup, nil, "a question about nothing")
+    end)
+
+    test("Add from Bags: only what you were asked about and still have", function()
+        local ns, W = enchanter(function(W)
+            for slot = 1, 4 do W.Give(0, slot, slot == 3 and CLOAK or SWORD) end
+        end)
+        ns.DE:OpenWindow()
+        ns.DEFrame.addButton:Click()
+        W.bags[0][1] = nil -- sold
+        W.bags[0][5], W.bags[0][2] = W.bags[0][2], nil -- moved
+        ns.db.excluded[CLOAK] = true -- kept
+        W.Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 8)
+        W.Give(0, 6, SWORD) -- from the bank
+        W.Fire("BAG_UPDATE_DELAYED")
+        W.Answer(1)
+        local items = ns.DE:GetList()
+        eq(#items, 2, "listed")
+        eq(items[1].slot, 4, "first")
+        eq(items[2].slot, 5, "second")
+    end)
+
+    test("Add from Bags: yes after the window was switched off adds nothing", function()
+        local ns, W = enchanter(function(W) W.Give(0, 1, SWORD) end)
+        ns.DE:AskAddFromBags()
+        ns.db.disenchant.enabled = false
+        W.Answer(1)
+        eq(next(ns.charDB.recorded), nil, "recorded")
+    end)
+
     test("the button does nothing when another item is in the slot", function()
         local ns, W = enchanter()
         W.Give(0, 2, CLOAK)

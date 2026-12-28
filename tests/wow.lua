@@ -137,8 +137,26 @@ function Wow.New()
     for _, name in ipairs({ "MailFrameTab_OnClick", "PlaySound", "PanelTemplates_DeselectTab", "PanelTemplates_SelectTab",
         "PanelTemplates_TabResize", "ButtonFrameTemplate_ShowButtonBar", "ButtonFrameTemplate_HideButtonBar",
         "SetItemButtonTexture", "SetItemButtonQuality", "SetItemButtonDesaturated", "SetItemButtonCount",
-        "StaticPopup_Show", "StaticPopup_Hide", "SpellStopTargeting" }) do
+        "SpellStopTargeting" }) do
         G[name] = noop
+    end
+    -- Questions: W.popup is the open one, W.Answer(1, 2 or 3) presses its button.
+    G.StaticPopupDialogs, G.YES, G.NO, G.CANCEL = {}, "Yes", "No", "Cancel"
+    G.StaticPopup_Show = function(which, text1, text2, data)
+        local dialog = assert(G.StaticPopupDialogs[which], "no such question")
+        W.popup = { which = which, text = dialog.text:format(text1, text2), data = data }
+        return W.popup
+    end
+    G.StaticPopup_Hide = function(which)
+        if W.popup and W.popup.which == which then W.popup = nil end
+    end
+    function W.Answer(button)
+        local popup = assert(W.popup, "no question is open")
+        local dialog = G.StaticPopupDialogs[popup.which]
+        assert(dialog["button" .. button], "no such button")
+        W.popup = nil
+        local answer = dialog[({ "OnAccept", "OnCancel", "OnAlt" })[button]]
+        if answer then answer(popup, popup.data) end
     end
     G.UISpecialFrames, G.SlashCmdList, G.ITEM_QUALITY_COLORS = {}, {}, {}
     G.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end

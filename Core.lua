@@ -102,6 +102,7 @@ L.DE_LIST               = "To disenchant"
 L.DE_LIST_COUNT         = "To disenchant (%d)"
 L.DE_ADD_FROM_BAGS      = "Add from Bags (%d)"
 L.DE_ADD_FROM_BAGS_TIP  = "Add disenchantable gear that was already in your bags before DE Mailer started recording."
+L.DE_ADD_FROM_BAGS_ASK  = "Add %d |4item:items; from your bags to the disenchanting list? Disenchanting destroys an item.\n\nIn the list, click an item to keep it, or right-click to take it off."
 L.DE_BUTTON             = "Disenchant"
 L.DE_ROW_KEEP           = "<Click to keep this item>"
 L.DE_ROW_KEPT           = "This item stays with you."
@@ -946,6 +947,8 @@ pcall(events.RegisterEvent, events, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
 -- and blame the addon. Closing it answers nothing.
 function ns:PLAYER_LEAVING_WORLD()
     StaticPopup_Hide("DEMAILER_RESET_KEPT")
+    StaticPopup_Hide("DEMAILER_ADD_FROM_BAGS")
+    StaticPopup_Hide("DEMAILER_DELETE_GROUP")
 end
 
 function ns:InitUI()

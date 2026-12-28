@@ -214,11 +214,15 @@ return function(T)
         eq(next(W.attached), nil, "items in the letter")
     end)
 
-    test("our question does not stay open through a loading screen", function()
+    test("our questions do not stay open through a loading screen", function()
         local _, W = start()
-        local hidden
-        W.G.StaticPopup_Hide = function(which) hidden = which end
-        W.Fire("PLAYER_LEAVING_WORLD")
-        eq(hidden, "DEMAILER_RESET_KEPT", "closed")
+        local asked = 0
+        for which in pairs(W.G.StaticPopupDialogs) do
+            asked = asked + 1
+            W.G.StaticPopup_Show(which, 1)
+            W.Fire("PLAYER_LEAVING_WORLD")
+            eq(W.popup, nil, which)
+        end
+        eq(asked, 3, "questions")
     end)
 end

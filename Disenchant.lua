@@ -241,12 +241,12 @@ end
 
 -- The list in bag order, including gear you keep or that couldn't be
 -- disenchanted (shown greyed out). Also returns how many are to disenchant,
--- and how much listable gear in your bags isn't recorded (see
--- CountUnrecorded), from the same pass over the bags.
+-- and the listable gear in your bags that isn't recorded, because it was
+-- there before recording started: how much, and a set of its GUIDs.
 function DE:GetList()
-    local items, readyCount, unrecorded = {}, 0, 0
+    local items, readyCount, unrecorded, unrecordedGUIDs = {}, 0, 0, {}
     if not self:IsActive() then
-        return items, 0, 0
+        return items, 0, 0, unrecordedGUIDs
     end
     local recorded = ns.charDB.recorded
     ForEachBagItem(function(bag, slot, info)
@@ -257,6 +257,7 @@ function DE:GetList()
         if guid and not recorded[guid] then
             if not ns.db.excluded[info.itemID] and self:IsListable(bag, slot, info) then
                 unrecorded = unrecorded + 1
+                unrecordedGUIDs[guid] = info.itemID
             end
         elseif guid and self:IsListable(bag, slot, info) then
             local item = {
@@ -279,10 +280,10 @@ function DE:GetList()
             items[#items + 1] = item
         end
     end)
-    return items, readyCount, unrecorded
+    return items, readyCount, unrecorded, unrecordedGUIDs
 end
 
--- The next item the Disenchant button will use, then GetList's results.
+-- The next item the Disenchant button will use, then GetList's first three results.
 function DE:GetNext()
     local items, readyCount, unrecorded = self:GetList()
     for _, item in ipairs(items) do
@@ -293,28 +294,41 @@ function DE:GetNext()
     return nil, items, readyCount, unrecorded
 end
 
--- Disenchantable gear in your bags that was there before recording started.
-function DE:CountUnrecorded()
-    local _, _, unrecorded = self:GetList()
-    return unrecorded
+-- Disenchanting destroys an item, so gear you already had only goes on the
+-- list after a yes.
+function DE:AskAddFromBags()
+    local _, _, count, guids = self:GetList()
+    if count > 0 then
+        StaticPopup_Show("DEMAILER_ADD_FROM_BAGS", count, nil, guids)
+    else
+        self:Refresh() -- the button was out of date
+    end
 end
 
-function DE:AddFromBags()
-    if not self:IsActive() then
-        return
+-- Adds the gear you were asked about (a set of GUIDs), as far as it is still
+-- in your bags and can still go on the list.
+function DE:AddFromBags(asked)
+    local _, _, _, guids = self:GetList()
+    for guid, itemID in pairs(guids) do
+        if asked[guid] then
+            ns.charDB.recorded[guid] = itemID
+        end
     end
-    local recorded = ns.charDB.recorded
-    ForEachBagItem(function(bag, slot, info)
-        if not ns:IsDisenchantableItem(info) or ns.db.excluded[info.itemID] then
-            return
-        end
-        local guid = GetBagItemGUID(bag, slot)
-        if guid and not recorded[guid] and self:IsListable(bag, slot, info) then
-            recorded[guid] = info.itemID
-        end
-    end)
     self:SetStatus(nil)
     self:Refresh()
+end
+
+if StaticPopupDialogs then
+    StaticPopupDialogs.DEMAILER_ADD_FROM_BAGS = {
+        text = L.DE_ADD_FROM_BAGS_ASK,
+        button1 = YES,
+        button2 = NO,
+        OnAccept = function(_, guids) DE:AddFromBags(guids) end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+    }
 end
 
 -- Takes one item off the list without keeping it forever.

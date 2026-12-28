@@ -32,6 +32,11 @@ L.G_RENAMED         = "renamed to %s."
 L.G_MOVED           = "moved %s."
 L.G_DELETED         = "deleted %s. Its items and subgroups moved up a level."
 L.G_DELETED_TOP     = "deleted %s. Its subgroups are now top-level groups and its items are in no group."
+L.G_DELETED_ALL     = "deleted %s with its subgroups and items."
+L.G_DELETE_ASK      = "Delete the mail group %s?\n\nIts items and subgroups can move up a level, or be deleted with it."
+L.G_DELETE_KEEP     = "Keep Contents"
+L.G_DELETE_ALL      = "Delete Everything"
+L.G_DELETE_CHANGED  = "%s was renamed or moved in the meantime, so nothing was deleted."
 L.G_RECIPIENT_SET   = "%s now goes to %s."
 L.G_RECIPIENT_SAME  = "%s now goes to the same character as the group above it."
 L.G_KEEP_SET        = "%s keeps %s of each item."
@@ -1019,14 +1024,46 @@ SUBCOMMANDS.move = function(rest)
     Print(ok and L.G_MOVED:format(Groups:GetPath(id)) or err)
 end
 
+-- Asks first, with the same choices as Delete in the Mail Groups window.
 SUBCOMMANDS.delete = function(rest)
     local id = FindOrSay(rest)
     if id then
         local path = Groups:GetPath(id)
-        local topLevel = not Groups:Get(id).parent
-        Groups:Delete(id, true)
-        Print((topLevel and L.G_DELETED_TOP or L.G_DELETED):format(path))
+        StaticPopup_Show("DEMAILER_DELETE_GROUP", path, nil, { id = id, path = path })
     end
+end
+
+-- The answer. The group can be gone or have another name by now.
+local function DeleteAsked(asked, keepContents)
+    local id, path = asked.id, asked.path
+    local group = Groups:Get(id)
+    if not group then
+        return Print(L.G_ERR_NOT_FOUND:format(path))
+    end
+    if Groups:GetPath(id) ~= path then
+        return Print(L.G_DELETE_CHANGED:format(path))
+    end
+    local message = L.G_DELETED_ALL
+    if keepContents then
+        message = group.parent and L.G_DELETED or L.G_DELETED_TOP
+    end
+    Groups:Delete(id, keepContents)
+    Print(message:format(path))
+end
+
+if StaticPopupDialogs then
+    StaticPopupDialogs.DEMAILER_DELETE_GROUP = {
+        text = L.G_DELETE_ASK,
+        button1 = L.G_DELETE_KEEP,
+        button2 = CANCEL,
+        button3 = L.G_DELETE_ALL,
+        OnAccept = function(_, asked) DeleteAsked(asked, true) end,
+        OnAlt = function(_, asked) DeleteAsked(asked, false) end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+    }
 end
 
 SUBCOMMANDS.to = function(rest)

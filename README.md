@@ -51,6 +51,7 @@ Group commands: `/dem groups help` lists them all. The most useful:
 - `/dem groups`: list your groups
 - `/dem groups dry`: show what would be sent, without sending (`dry all` for every group)
 - `/dem groups send`: send your checked groups now, at a mailbox (`send all` for every group)
+- `/dem groups delete Herbs`: delete a group. It first asks whether its items and subgroups move up a level or go too
 - `/dem add Herbs [item]`: put shift-clicked items in a group
 
 ## Options and minimap
@@ -87,7 +88,7 @@ On characters that know Disenchant, DE Mailer records disenchantable gear as you
 - **Disenchant value:** with MushroomBoom AHDB installed, the window shows the next item's value beside Possible materials and each item's value in the list, and tooltips add a "Disenchant value:" line. It's the average a disenchant is worth: each material's price at your own auction house, weighted by its chance and count. Pick which price under **Price Source** in the options: Market Value (default), Min Buyout, 3-Day Average or 14-Day Average, or **None** to hide values.
 - **This session** shows the materials you've got and how many items you've disenchanted.
 - **In the list**, click an item to keep it (it's greyed out and is never mailed or disenchanted). Right-click an item to take it off the list.
-- **Add from Bags** adds disenchantable gear that was already in your bags before recording started.
+- **Add from Bags** adds disenchantable gear that was already in your bags before recording started. It first asks, and says how many items it would add.
 - If an item can't be disenchanted (for example, your Enchanting skill is too low), the reason is shown. After two tries the item is skipped for this session.
 - The window closes during combat and comes back afterwards.
 - To turn it off, or have it open when you pick up gear, go to Options > AddOns > DE Mailer > Disenchanting.
